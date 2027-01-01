@@ -181,7 +181,7 @@
   views.export = function () {
     var c = counts();
     function r(en, cn, cnt) { var ok = cnt[0] >= cnt[1]; return '<div class="row"><span>' + en + ' ' + cn + '</span><span class="' + (ok ? 'ok' : 'muted') + '">' + (ok ? 'Done 完成' : cnt[0] + ' / ' + cnt[1]) + '</span></div>'; }
-    var share = !!(navigator.canShare && window.File);
+    var share = !!(navigator.canShare && navigator.share && window.File && window.matchMedia && matchMedia('(pointer: coarse)').matches);
     return bar('Finish · 完成') + '<div class="wrap">' + title('Export your journal', '导出你的设计日志') +
       '<div class="sec">Check 检查</div>' +
       r('Photo hunt', '拍照寻宝', c.m1) + r('Measure and fit', '测量与尺寸', c.m2) + r('How it\'s made', '它是怎么做的', c.m3) + r('30-second review', '30 秒评价', c.m4) +
@@ -189,9 +189,10 @@
       '<li><span class="k">1</span><span>Tap <b>Export PDF</b>. Save the PDF to your phone (Files or Downloads).<span class="cn">点击“导出 PDF”，把文件保存到手机（文件或下载）。</span></span></li>' +
       '<li><span class="k">2</span><span>Open <b>Teams</b> and find the <b>IKEA trip</b> assignment.<span class="cn">打开 Teams，找到“宜家之旅”作业。</span></span></li>' +
       '<li><span class="k">3</span><span>Tap <b>Attach</b>, choose the PDF, then tap <b>Hand in</b>.<span class="cn">点击“附加”，选择 PDF，然后点击“提交”。</span></span></li></ol>' +
+      (share ? '<div class="note">On a phone you can also tap <b>Share the PDF</b> and choose Teams, if Teams is on your phone.<span class="cn">在手机上也可以点击“分享 PDF”并选择 Teams（需已安装 Teams）。</span></div>' : '') +
       '</div><div class="foot"><p class="msg" id="msg" role="status"></p>' +
       '<button type="button" class="btn" data-export>Export PDF · 导出 PDF</button>' +
-      (share ? '<button type="button" class="btn ghost" data-share hidden>Share to Teams · 分享到 Teams</button>' : '') +
+      (share ? '<button type="button" class="btn ghost" data-share hidden>Share the PDF · 分享 PDF</button>' : '') +
       '<a class="btn ghost" href="#home">Back to missions · 返回任务</a></div>';
   };
 
@@ -288,7 +289,17 @@
     }).catch(function (e) { console.error(e); msg('Sorry, the PDF could not be made. Try again. 抱歉，无法生成 PDF，请再试一次。', true); })
       .then(function () { btn.disabled = false; });
   }
-  function doShare() { if (lastFile) navigator.share({ files: [lastFile], title: fileName() }).catch(function () {}); }
+  function doShare() {
+    var help = ' Open Teams and attach the PDF from Downloads or Files instead. 请打开 Teams，从“下载”或“文件”中附加 PDF。';
+    if (!lastFile) { msg('Tap Export PDF first. 请先点击“导出 PDF”。', true); return; }
+    if (!(navigator.canShare && navigator.canShare({ files: [lastFile] }))) { msg('Sharing does not work on this phone.' + help, true); return; }
+    navigator.share({ files: [lastFile] }).then(function () {
+      msg('Shared. Check it arrived in Teams. 已分享，请在 Teams 中确认。');
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') return;
+      msg('Sharing did not work.' + help, true);
+    });
+  }
 
   window.__journal = { buildPdf: buildPdf, state: function () { return S; } };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
